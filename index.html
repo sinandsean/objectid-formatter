@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MongoDB ObjectId Formatter</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 720px;
+      width: 100%;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 8px;
+      color: #00d26a;
+    }
+    p.desc {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 24px;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-bottom: 6px;
+    }
+    textarea {
+      width: 100%;
+      height: 180px;
+      background: #16213e;
+      border: 1px solid #333;
+      border-radius: 6px;
+      color: #e0e0e0;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.85rem;
+      padding: 12px;
+      resize: vertical;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: #00d26a;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin: 14px 0;
+    }
+    button {
+      padding: 8px 18px;
+      border: none;
+      border-radius: 5px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.85; }
+    .btn-primary { background: #00d26a; color: #1a1a2e; font-weight: 600; }
+    .btn-secondary { background: #333; color: #ccc; }
+    .output-wrap {
+      margin-top: 10px;
+      position: relative;
+    }
+    #output {
+      background: #0f3460;
+      min-height: 60px;
+    }
+    .copy-toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #00d26a;
+      color: #1a1a2e;
+      padding: 8px 16px;
+      border-radius: 5px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .copy-toast.show { opacity: 1; }
+    .wrap-option {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .wrap-option label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      margin: 0;
+    }
+    .stat {
+      font-size: 0.75rem;
+      color: #666;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>MongoDB ObjectId Formatter</h1>
+    <p class="desc">hex string을 줄바꿈으로 입력하면 ObjectId("...") 형식으로 변환합니다.</p>
+
+    <label for="input">Input (한 줄에 하나씩)</label>
+    <textarea id="input" placeholder="697561fceee3d3f40cb00e3d
+69796ae11659d857f35471e9
+697561fceee3d3f40cb00e33"></textarea>
+
+    <div class="wrap-option">
+      <label>
+        <input type="radio" name="format" value="objectid" checked>
+        ObjectId("...")
+      </label>
+      <label>
+        <input type="radio" name="format" value="query">
+        { $in: [...] } 쿼리
+      </label>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" onclick="convert()">Convert</button>
+      <button class="btn-secondary" onclick="copyOutput()">Copy</button>
+      <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+
+    <div class="output-wrap">
+      <label for="output">Output</label>
+      <textarea id="output" readonly></textarea>
+    </div>
+    <div class="stat" id="stat"></div>
+
+    <div class="copy-toast" id="toast">Copied!</div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById('input');
+    const outputEl = document.getElementById('output');
+    const statEl = document.getElementById('stat');
+    const toastEl = document.getElementById('toast');
+
+    function parseIds(text) {
+      return text
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => /^[0-9a-fA-F]{24}$/.test(line));
+    }
+
+    function convert() {
+      const ids = parseIds(inputEl.value);
+      if (ids.length === 0) {
+        outputEl.value = '유효한 24자리 hex string이 없습니다.';
+        statEl.textContent = '';
+        return;
+      }
+
+      const format = document.querySelector('input[name="format"]:checked').value;
+
+      if (format === 'objectid') {
+        outputEl.value = ids.map((id, i) =>
+          `ObjectId("${id}")${i < ids.length - 1 ? ',' : ''}`
+        ).join('\n');
+      } else {
+        const items = ids.map(id => `  ObjectId("${id}")`).join(',\n');
+        outputEl.value = `{ $in: [\n${items}\n] }`;
+      }
+
+      statEl.textContent = `${ids.length}개 변환됨`;
+    }
+
+    function copyOutput() {
+      if (!outputEl.value) return;
+      navigator.clipboard.writeText(outputEl.value).then(() => {
+        toastEl.classList.add('show');
+        setTimeout(() => toastEl.classList.remove('show'), 1500);
+      });
+    }
+
+    function clearAll() {
+      inputEl.value = '';
+      outputEl.value = '';
+      statEl.textContent = '';
+    }
+
+    // 입력 시 자동 변환
+    inputEl.addEventListener('input', () => {
+      if (inputEl.value.trim()) convert();
+    });
+  </script>
+</body>
+</html>
